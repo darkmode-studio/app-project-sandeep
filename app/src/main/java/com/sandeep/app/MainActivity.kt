@@ -28,9 +28,20 @@ class MainActivity : AppCompatActivity() {
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.allowFileAccess = true
+            // Bundled android_asset URLs remain accessible with filesystem access off.
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.blockNetworkLoads = true
             overScrollMode = WebView.OVER_SCROLL_NEVER
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView,
+                    request: android.webkit.WebResourceRequest
+                ): Boolean {
+                    val target = request.url.buildUpon().fragment(null).build()
+                    return target.toString() != "file:///android_asset/index.html"
+                }
+            }
             addJavascriptInterface(AndroidBridge(), "AndroidBridge")
             loadUrl("file:///android_asset/index.html")
         }
@@ -46,6 +57,14 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    override fun onDestroy() {
+        webView.removeJavascriptInterface("AndroidBridge")
+        webView.stopLoading()
+        (webView.parent as? android.view.ViewGroup)?.removeView(webView)
+        webView.destroy()
+        super.onDestroy()
     }
 
     private fun applySystemBarTheme(isDark: Boolean) {
