@@ -1,5 +1,8 @@
 name: Build Android APK
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [ "main" ]
@@ -30,7 +33,20 @@ jobs:
         run: gradle assembleDebug --stacktrace
 
       - name: Upload APK
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: settings-app-v2.0-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish APK to ci-latest GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          if gh release view ci-latest >/dev/null 2>&1; then
+            gh release upload ci-latest "$APK" --clobber
+          else
+            gh release create ci-latest "$APK" --title "CI Latest APK" --notes "Automated CI build from ${GITHUB_SHA}."
+          fi
